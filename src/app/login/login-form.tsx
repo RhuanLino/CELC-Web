@@ -1,11 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import { LoaderCircle, LockKeyhole } from "lucide-react";
 
 export function LoginForm({ next }: { next: string }) {
-  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -26,14 +24,16 @@ export function LoginForm({ next }: { next: string }) {
 
       if (!response.ok) {
         setError(data?.message ?? "Não foi possível entrar.");
+        setPending(false);
         return;
       }
 
-      router.replace(next);
-      router.refresh();
+      // Navegação completa: o cache do roteador ainda guarda o redirect
+      // "/livraria → /login" de quando não havia sessão, e replace + refresh
+      // em sequência travavam a renderização (tela branca).
+      window.location.replace(next);
     } catch {
       setError("Falha de conexão. Tente novamente.");
-    } finally {
       setPending(false);
     }
   }

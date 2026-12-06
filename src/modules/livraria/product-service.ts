@@ -22,12 +22,12 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const productService = {
-  list: () => request<Product[]>("/api/produtos"),
+  list: () => request<Product[]>("/api/products"),
   create: (input: ProductInput) =>
-    request<Product>("/api/produtos", { method: "POST", body: JSON.stringify(input) }),
+    request<Product>("/api/products", { method: "POST", body: JSON.stringify(input) }),
   update: (id: string, input: ProductInput) =>
-    request<Product>(`/api/produtos/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(input) }),
-  remove: (id: string) => request<void>(`/api/produtos/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    request<Product>(`/api/products/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(input) }),
+  remove: (id: string) => request<void>(`/api/products/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };
 
 export const loadProductLookups = () => request<ProductLookups>("/api/lookups");

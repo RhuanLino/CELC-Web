@@ -3,10 +3,13 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: 'standalone',
   async rewrites() {
-    return [
-      // /api/auth/login -> http://api:8080/auth/login
-      { source: '/api/:path*', destination: 'http://api:8080/:path*' },
-    ];
+    return {
+      // "fallback" roda só depois das rotas dinâmicas (ex.: /api/products/[id]).
+      // Como "afterFiles" (o padrão), o proxy engolia essas rotas antes delas.
+      fallback: [
+        { source: '/api/:path*', destination: 'http://api:8080/:path*' },
+      ],
+    };
   },
 };
 

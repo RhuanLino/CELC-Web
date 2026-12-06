@@ -5,7 +5,7 @@ import Link from "next/link";
 import { bookstoreService } from "../service";
 import { loadProductLookups, productService } from "../product-service";
 import { money, errorMessage } from "../format";
-import type { Customer, Product, ProductInput, ProductLookups } from "../types";
+import type { Customer, LookupOption, Product, ProductInput, ProductLookups } from "../types";
 import { EmptyState, Metric, Modal, Notice, PageHeading, useBookstoreData } from "./shared";
 
 const loadCatalog = async () => ({ products: await productService.list(), customers: await bookstoreService.customers.list() });
@@ -98,7 +98,7 @@ export function CatalogPage({ kind }: { kind: "products" | "customers" }) {
           </table>
         </div>
       )}
-      <div className="table-bottom"><span>{visible.length} de {rows.length} cadastros</span><Link href="/caixa">Ir para o caixa <ArrowUpRight size={15} /></Link></div>
+      <div className="table-bottom"><span>{visible.length} de {rows.length} cadastros</span><Link href="/livraria/caixa">Ir para o caixa <ArrowUpRight size={15} /></Link></div>
     </section>
     {editing && <Editor kind={kind} row={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); setMessage("Cadastro salvo com sucesso."); await reload(); }} />}
     {deleting && (
@@ -109,6 +109,20 @@ export function CatalogPage({ kind }: { kind: "products" | "customers" }) {
       </Modal>
     )}
   </>;
+}
+
+/**
+ * Select de cadastro auxiliar. Só é montado depois que as opções chegam: um
+ * select não controlado aplica defaultValue apenas na montagem, então montá-lo
+ * vazio deixava o valor salvo no banco sem seleção.
+ */
+function LookupSelect({ label, name, options, value = "", savedName = "", required = false }: { label: string; name: string; options: LookupOption[] | undefined; value?: string; savedName?: string; required?: boolean }) {
+  const placeholder = required ? "Selecione" : "Não informado";
+  if (!options) return <label>{label}<select key="loading" name={name} disabled defaultValue=""><option value="">Carregando…</option></select></label>;
+  // Mantém o valor salvo mesmo que ele não venha na lista (ex.: registro inativo).
+  const missing = value && !options.some((option) => option.id === value);
+  // key distinta da versão "Carregando…": força o React a remontar o select.
+  return <label>{label}<select key="ready" name={name} required={required} defaultValue={value}><option value="">{placeholder}</option>{missing && <option value={value}>{savedName || `#${value}`}</option>}{options.map((option) => <option key={option.id} value={option.id}>{option.nome}</option>)}</select></label>;
 }
 
 function Editor({ kind, row, onClose, onSaved }: { kind: "products" | "customers"; row: Product | Customer | "new"; onClose: () => void; onSaved: () => Promise<void> }) {
@@ -174,11 +188,11 @@ function Editor({ kind, row, onClose, onSaved }: { kind: "products" | "customers
             <label>Preço de venda (R$) *<input name="preco" type="number" required min="0" max="999999" step="0.01" defaultValue={product?.preco} placeholder="0,00" /></label>
             <label>Unidades em estoque *<input name="estoque" type="number" required min="0" step="1" defaultValue={product?.estoque ?? 0} /></label>
             <label>Validade<input name="validade" type="date" defaultValue={product?.validade} /></label>
-            <label>Categoria *<select name="categoriaId" required defaultValue={product?.categoriaId ?? ""} disabled={!lookups}><option value="">Selecione</option>{lookups?.categorias.map((option) => <option key={option.id} value={option.id}>{option.nome}</option>)}</select></label>
-            <label>Marca *<select name="marcaId" required defaultValue={product?.marcaId ?? ""} disabled={!lookups}><option value="">Selecione</option>{lookups?.marcas.map((option) => <option key={option.id} value={option.id}>{option.nome}</option>)}</select></label>
-            <label>Gênero<select name="generoId" defaultValue={product?.generoId ?? ""} disabled={!lookups}><option value="">Não informado</option>{lookups?.generos.map((option) => <option key={option.id} value={option.id}>{option.nome}</option>)}</select></label>
-            <label>Espírito<select name="espiritoId" defaultValue={product?.espiritoId ?? ""} disabled={!lookups}><option value="">Não informado</option>{lookups?.espiritos.map((option) => <option key={option.id} value={option.id}>{option.nome}</option>)}</select></label>
-            <label>Autor<select name="autorId" defaultValue={product?.autorId ?? ""} disabled={!lookups}><option value="">Não informado</option>{lookups?.autores.map((option) => <option key={option.id} value={option.id}>{option.nome}</option>)}</select></label>
+            <LookupSelect label="Categoria *" name="categoriaId" required options={lookups?.categorias} value={product?.categoriaId} savedName={product?.categoriaNome} />
+            <LookupSelect label="Marca *" name="marcaId" required options={lookups?.marcas} value={product?.marcaId} savedName={product?.marcaNome} />
+            <LookupSelect label="Gênero" name="generoId" options={lookups?.generos} value={product?.generoId} savedName={product?.generoNome} />
+            <LookupSelect label="Espírito" name="espiritoId" options={lookups?.espiritos} value={product?.espiritoId} savedName={product?.espiritoNome} />
+            <LookupSelect label="Autor" name="autorId" options={lookups?.autores} value={product?.autorId} savedName={product?.autorNome} />
           </div>
           {!lookups && !lookupsError && <div className="loading-state" role="status">Carregando opções…</div>}
           {lookupsError && <Notice>{lookupsError}</Notice>}
