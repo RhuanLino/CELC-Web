@@ -2,6 +2,7 @@ import type {
   BookstoreService,
   Customer,
   CustomerInput,
+  LookupKind,
   LookupOption,
   Product,
   ProductInput,
@@ -104,13 +105,28 @@ async function lookup(path: string): Promise<LookupOption[]> {
   return rows.map((row) => ({ id: String(row.id), nome: row.nome }));
 }
 
+const lookupPaths: Record<LookupKind, string> = {
+  categorias: "/categorias",
+  marcas: "/marcas",
+  generos: "/generos",
+  espiritos: "/espiritos",
+  autores: "/autores",
+};
+
+export const isLookupKind = (value: string): value is LookupKind => value in lookupPaths;
+
+export async function createLookup(kind: LookupKind, nome: string): Promise<LookupOption> {
+  const row = await api.post<RawLookup>(lookupPaths[kind], { nome: nome.trim() });
+  return { id: String(row.id), nome: row.nome };
+}
+
 export async function loadProductLookups(): Promise<ProductLookups> {
   const [categorias, marcas, generos, espiritos, autores] = await Promise.all([
-    lookup("/categorias"),
-    lookup("/marcas"),
-    lookup("/generos"),
-    lookup("/espiritos"),
-    lookup("/autores"),
+    lookup(lookupPaths.categorias),
+    lookup(lookupPaths.marcas),
+    lookup(lookupPaths.generos),
+    lookup(lookupPaths.espiritos),
+    lookup(lookupPaths.autores),
   ]);
   return { categorias, marcas, generos, espiritos, autores };
 }

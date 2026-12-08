@@ -34,6 +34,8 @@ export interface ProductLookups {
   autores: LookupOption[];
 }
 
+export type LookupKind = keyof ProductLookups;
+
 export interface Customer {
   id: string;
   name: string;

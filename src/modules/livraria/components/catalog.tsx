@@ -1,12 +1,13 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { Pencil, Plus, Search, Trash2, Package, Users, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { bookstoreService } from "../service";
-import { loadProductLookups, productService } from "../product-service";
+import { createLookup, loadProductLookups, productService } from "../product-service";
 import { money, errorMessage } from "../format";
-import type { Customer, LookupOption, Product, ProductInput, ProductLookups } from "../types";
+import type { Customer, LookupKind, LookupOption, Product, ProductInput, ProductLookups } from "../types";
 import { EmptyState, Metric, Modal, Notice, PageHeading, useBookstoreData } from "./shared";
+import { QuickCreateModal } from "./quick-create-modal";
 
 const loadCatalog = async () => ({ products: await productService.list(), customers: await bookstoreService.customers.list() });
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -111,18 +112,44 @@ export function CatalogPage({ kind }: { kind: "products" | "customers" }) {
   </>;
 }
 
+const lookupFields: Record<LookupKind, { field: string; title: string; label: string; placeholder: string }> = {
+  categorias: { field: "categoriaId", title: "Nova categoria", label: "Nome da categoria", placeholder: "Ex.: Livros" },
+  marcas: { field: "marcaId", title: "Nova marca", label: "Nome da marca", placeholder: "Ex.: FEB Editora" },
+  generos: { field: "generoId", title: "Novo gênero", label: "Nome do gênero", placeholder: "Ex.: Romance" },
+  espiritos: { field: "espiritoId", title: "Novo espírito", label: "Nome do espírito", placeholder: "Ex.: Emmanuel" },
+  autores: { field: "autorId", title: "Novo autor", label: "Nome do autor", placeholder: "Ex.: Chico Xavier" },
+};
+
 /**
- * Select de cadastro auxiliar. Só é montado depois que as opções chegam: um
- * select não controlado aplica defaultValue apenas na montagem, então montá-lo
- * vazio deixava o valor salvo no banco sem seleção.
+ * Select de cadastro auxiliar com atalho para cadastrar uma opção que ainda não
+ * existe. É controlado para poder selecionar automaticamente o item recém-criado.
  */
-function LookupSelect({ label, name, options, value = "", savedName = "", required = false }: { label: string; name: string; options: LookupOption[] | undefined; value?: string; savedName?: string; required?: boolean }) {
+function LookupSelect({ kind, label, options, value = "", savedName = "", required = false, onCreated }: { kind: LookupKind; label: string; options: LookupOption[] | undefined; value?: string; savedName?: string; required?: boolean; onCreated: (kind: LookupKind, option: LookupOption) => void }) {
+  const [selected, setSelected] = useState(value);
+  const [creating, setCreating] = useState(false);
+  const id = useId();
+  const config = lookupFields[kind];
   const placeholder = required ? "Selecione" : "Não informado";
-  if (!options) return <label>{label}<select key="loading" name={name} disabled defaultValue=""><option value="">Carregando…</option></select></label>;
   // Mantém o valor salvo mesmo que ele não venha na lista (ex.: registro inativo).
-  const missing = value && !options.some((option) => option.id === value);
-  // key distinta da versão "Carregando…": força o React a remontar o select.
-  return <label>{label}<select key="ready" name={name} required={required} defaultValue={value}><option value="">{placeholder}</option>{missing && <option value={value}>{savedName || `#${value}`}</option>}{options.map((option) => <option key={option.id} value={option.id}>{option.nome}</option>)}</select></label>;
+  const missing = options && value && !options.some((option) => option.id === value);
+  return <div className="lookup-field">
+    <div className="lookup-field-heading">
+      <label htmlFor={id}>{label}</label>
+      <button type="button" className="text-button" onClick={() => setCreating(true)} disabled={!options}><Plus size={12} />{config.title}</button>
+    </div>
+    {options
+      ? <select id={id} name={config.field} required={required} value={selected} onChange={(e) => setSelected(e.target.value)}><option value="">{placeholder}</option>{missing && <option value={value}>{savedName || `#${value}`}</option>}{options.map((option) => <option key={option.id} value={option.id}>{option.nome}</option>)}</select>
+      : <select id={id} name={config.field} disabled value=""><option value="">Carregando…</option></select>}
+    {creating && <QuickCreateModal
+      title={config.title}
+      label={config.label}
+      description="O novo cadastro já fica selecionado no produto."
+      placeholder={config.placeholder}
+      onSubmit={(nome) => createLookup(kind, nome)}
+      onCreated={(option) => { onCreated(kind, option); setSelected(option.id); setCreating(false); }}
+      onClose={() => setCreating(false)}
+    />}
+  </div>;
 }
 
 function Editor({ kind, row, onClose, onSaved }: { kind: "products" | "customers"; row: Product | Customer | "new"; onClose: () => void; onSaved: () => Promise<void> }) {
@@ -175,6 +202,12 @@ function Editor({ kind, row, onClose, onSaved }: { kind: "products" | "customers
     } catch (err) { setError(errorMessage(err)); setBusy(false); }
   }
 
+  const addLookup = (kind: LookupKind, option: LookupOption) =>
+    setLookups((current) => current && {
+      ...current,
+      [kind]: [...current[kind], option].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
+    });
+
   const canSubmit = !isProduct || Boolean(lookups);
   return (
     <Modal title={`${row === "new" ? "Novo" : "Editar"} ${isProduct ? "produto" : "cliente"}`} description="Os campos com * são obrigatórios." onClose={() => { if (!busy) onClose(); }}>
@@ -188,11 +221,11 @@ function Editor({ kind, row, onClose, onSaved }: { kind: "products" | "customers
             <label>Preço de venda (R$) *<input name="preco" type="number" required min="0" max="999999" step="0.01" defaultValue={product?.preco} placeholder="0,00" /></label>
             <label>Unidades em estoque *<input name="estoque" type="number" required min="0" step="1" defaultValue={product?.estoque ?? 0} /></label>
             <label>Validade<input name="validade" type="date" defaultValue={product?.validade} /></label>
-            <LookupSelect label="Categoria *" name="categoriaId" required options={lookups?.categorias} value={product?.categoriaId} savedName={product?.categoriaNome} />
-            <LookupSelect label="Marca *" name="marcaId" required options={lookups?.marcas} value={product?.marcaId} savedName={product?.marcaNome} />
-            <LookupSelect label="Gênero" name="generoId" options={lookups?.generos} value={product?.generoId} savedName={product?.generoNome} />
-            <LookupSelect label="Espírito" name="espiritoId" options={lookups?.espiritos} value={product?.espiritoId} savedName={product?.espiritoNome} />
-            <LookupSelect label="Autor" name="autorId" options={lookups?.autores} value={product?.autorId} savedName={product?.autorNome} />
+            <LookupSelect kind="categorias" label="Categoria *" required options={lookups?.categorias} onCreated={addLookup} value={product?.categoriaId} savedName={product?.categoriaNome} />
+            <LookupSelect kind="marcas" label="Marca *" required options={lookups?.marcas} onCreated={addLookup} value={product?.marcaId} savedName={product?.marcaNome} />
+            <LookupSelect kind="generos" label="Gênero" options={lookups?.generos} onCreated={addLookup} value={product?.generoId} savedName={product?.generoNome} />
+            <LookupSelect kind="espiritos" label="Espírito" options={lookups?.espiritos} onCreated={addLookup} value={product?.espiritoId} savedName={product?.espiritoNome} />
+            <LookupSelect kind="autores" label="Autor" options={lookups?.autores} onCreated={addLookup} value={product?.autorId} savedName={product?.autorNome} />
           </div>
           {!lookups && !lookupsError && <div className="loading-state" role="status">Carregando opções…</div>}
           {lookupsError && <Notice>{lookupsError}</Notice>}
