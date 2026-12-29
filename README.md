@@ -40,6 +40,37 @@ Oferecer à comunidade um portal claro e acolhedor para conhecer e acessar as at
 
 ---
 
+## 📰 Publicar notícias e fotos
+
+**Notícia ou cartaz:** crie `conteudo/noticias/nome-da-noticia.md`. O nome do arquivo vira o endereço. O cartaz vai em `public/noticias`.
+
+```markdown
+---
+titulo: Arraiá da C.E.L.C
+resumo: Comidas típicas, brincadeiras e bazar na sede da casa.
+data: 2030-07-01
+quando: 20 e 21 de julho, às 18h
+cartaz: /noticias/arraia.jpg
+descricaoCartaz: O que aparece no cartaz, para quem usa leitor de tela
+---
+
+Texto com parágrafos separados por linha em branco. Aceita "## Subtítulo" e listas com "- ".
+```
+
+Só `titulo` e `resumo` são obrigatórios. Com `cartaz`, preencha também `descricaoCartaz`.
+
+**Foto de projeto:** salve o arquivo em `public/galerias` e acrescente uma linha em `src/modules/site/data/galerias.ts`.
+
+---
+
+## ✉️ Formulários do site
+
+Contato e pedido de preces vão para `POST /contatos` e `POST /pedidos-prece` do backend, que envia por e-mail para a casa e não grava nada no banco.
+
+O backend precisa de `MAIL_USERNAME` e `MAIL_PASSWORD` no `.env`. No Gmail, use uma [senha de app](https://support.google.com/accounts/answer/185833). Sem isso, o site mostra "Não foi possível enviar agora" e indica o WhatsApp.
+
+---
+
 ## 🧩 Pré-requisitos
 
 Antes de iniciar, certifique-se de possuir as ferramentas abaixo instaladas:

@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
+import { redirecionamentos } from "./src/redirecionamentos";
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  async redirects() {
+    return redirecionamentos;
+  },
   async rewrites() {
     return {
       // "fallback" roda só depois das rotas dinâmicas (ex.: /api/products/[id]).
