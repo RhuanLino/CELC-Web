@@ -1,6 +1,7 @@
 import axios, { type AxiosRequestConfig } from "axios";
 import { cookies } from "next/headers";
 import { AUTH_COOKIE } from "@/lib/auth";
+import { statusMessage } from "./messages";
 
 const DEFAULT_API_URL =
   process.env.NODE_ENV === "production" ? "http://api:8080" : "http://localhost:8080";
@@ -73,8 +74,11 @@ export const api = {
 function messageFrom(data: unknown): string | null {
   if (!data || typeof data !== "object") return null;
   const record = data as Record<string, unknown>;
-  const message = record.message ?? record.mensagem ?? record.error ?? record.detail;
-  return typeof message === "string" && message.trim() ? message : null;
+  // Primeiro texto não vazio: o backend às vezes manda `message: ""`.
+  for (const message of [record.message, record.mensagem, record.detail]) {
+    if (typeof message === "string" && message.trim()) return message.trim();
+  }
+  return null;
 }
 
 function toApiError(error: unknown): ApiError {
@@ -83,13 +87,16 @@ function toApiError(error: unknown): ApiError {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status ?? 502;
     const data = error.response?.data;
-    const message =
-      messageFrom(data) ??
-      (status === 401
-        ? "Sessão inválida ou expirada."
-        : "Não foi possível comunicar com a API.");
+    const message = messageFrom(data) ?? statusMessage(status);
     return new ApiError(message, status, data);
   }
 
   return new ApiError("Não foi possível comunicar com a API.", 502);
+}
+
+export function apiErrorResponse(error: unknown): Response {
+  if (error instanceof ApiError) {
+    return Response.json({ message: error.message }, { status: error.status });
+  }
+  return Response.json({ message: "Não foi possível comunicar com a API." }, { status: 502 });
 }

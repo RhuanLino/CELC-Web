@@ -1,5 +1,5 @@
-import { CheckoutPage } from "@/modules/livraria/components/checkout";
+import { CaixaPdvPage } from "@/modules/livraria/components/pdv";
 
 export default function CaixaPage() {
-  return <CheckoutPage />;
+  return <CaixaPdvPage />;
 }

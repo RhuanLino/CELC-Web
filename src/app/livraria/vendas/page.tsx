@@ -1,5 +1,6 @@
-import { SalesPage } from "@/modules/livraria/components/sales";
+import { VendasPage } from "@/modules/livraria/components/vendas";
 
-export default function VendasPage() {
-  return <SalesPage />;
+export default async function Page({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
+  const { caixaId } = await searchParams;
+  return <VendasPage caixaIdInicial={typeof caixaId === "string" ? caixaId : undefined} />;
 }
